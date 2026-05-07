@@ -2,39 +2,75 @@
 <html>
 <head>
   <meta charset="UTF-8">
-  <title>醫療廣告法顧審核平台 - Learning Lab</title>
+  <title>醫療廣告審核平台</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
 </head>
 <body style="background-color: #f4f7f6; padding: 20px;">
   <div class="container" style="max-width: 800px; background: white; padding: 30px; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
-    <h2 class="text-primary text-center">🏥 醫療廣告法顧審核平台</h2>
-    <div class="alert alert-info text-center">本系統供初步合規檢查使用。</div>
     
-    <textarea id="textInput" class="form-control mb-3" rows="6" placeholder="請貼入欲審核的文案..."></textarea>
-    <button id="btn" class="btn btn-primary w-100" onclick="submitData()">執行審核</button>
+    <h2 class="text-primary text-center mb-4">🏥 醫療廣告初步審核平台</h2>
     
-    <div id="loading" class="text-center mt-3" style="display:none; color: #0056b3;">
-      <strong>⏳ 系統連線至後端法規庫中...</strong>
+    <div class="alert alert-info text-center" role="alert" style="border-left: 5px solid #0dcaf0;">
+      <strong>本系統依據臺灣醫療法規及法律專家邏輯設計，供內部同仁初步合規檢查使用。</strong>
     </div>
-    <div id="result" class="mt-4 p-3 border-start border-primary border-4 bg-light" style="display:none; white-space: pre-wrap;"></div>
+
+    <p class="text-muted text-center mb-4">支援一般文案貼上，或上傳合約檔案 (建議使用 PDF 格式以維持條文準確度)</p>
+
+    <div class="mb-4 p-3 bg-light border rounded">
+      <label class="form-label fw-bold text-secondary">📁 選擇檔案 (支援 PDF, TXT)</label>
+      <input type="file" id="fileInput" class="form-control" accept=".pdf,.txt">
+      <small class="text-danger mt-1 d-block">* 若為 Word 合約草稿，請先「另存為 PDF」後再上傳分析。</small>
+    </div>
+
+    <div class="mb-4">
+      <label class="form-label fw-bold text-secondary">📝 或直接貼上文字內容</label>
+      <textarea id="textInput" class="form-control" rows="6" placeholder="例如：本院引進最新雷射設備，保證一次根治..."></textarea>
+    </div>
+    
+    <button id="btn" class="btn btn-primary w-100 py-2 fw-bold" onclick="submitData()">開始智慧法規掃描</button>
+    
+    <div id="loading" class="text-center mt-4" style="display:none; color: #0056b3;">
+      <div class="spinner-border spinner-border-sm me-2" role="status"></div>
+      <strong>系統連線至後端資料庫中，請稍候...</strong>
+    </div>
+    
+    <div id="result" class="mt-4 p-4 border-start border-primary border-4 bg-light rounded" style="display:none; white-space: pre-wrap; line-height: 1.6;"></div>
   </div>
 
   <script>
-    // ⚠️ 請將下方引號內的網址替換為您的 GAS 網址
+    // ⚠️ 請務必將此處替換為您的 GAS 網頁應用程式 URL
     const gasApiUrl = "https://script.google.com/macros/s/AKfycbwmV5chbRxm5U8khSgxE2_Gs7xgYyIF5wq-awBrb4nA3_FI-56b6YxrRjA3EjE_u0XfVw/exec";
 
     function submitData() {
       const text = document.getElementById('textInput').value;
-      if (!text) return;
+      const fileInput = document.getElementById('fileInput');
+      const file = fileInput.files[0];
+
+      if (!text && !file) { alert('請填寫文字或上傳檔案！'); return; }
       
       document.getElementById('btn').disabled = true;
       document.getElementById('loading').style.display = 'block';
       document.getElementById('result').style.display = 'none';
 
+      if (file) {
+        // 將檔案轉為 Base64 格式
+        const reader = new FileReader();
+        reader.onload = function(e) {
+          const base64Data = e.target.result.split(',')[1];
+          sendDataToGas({ text: text, fileData: base64Data, mimeType: file.type });
+        };
+        reader.readAsDataURL(file);
+      } else {
+        // 僅傳送純文字
+        sendDataToGas({ text: text });
+      }
+    }
+
+    function sendDataToGas(payloadObj) {
       fetch(gasApiUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ text: text })
+        body: JSON.stringify(payloadObj)
       })
       .then(response => response.json())
       .then(data => {
@@ -46,7 +82,7 @@
       .catch(error => {
         document.getElementById('btn').disabled = false;
         document.getElementById('loading').style.display = 'none';
-        document.getElementById('result').innerHTML = "連線異常，請確認 API 端口狀態。";
+        document.getElementById('result').innerHTML = "連線異常，請確認後端 API 狀態。";
         document.getElementById('result').style.display = 'block';
       });
     }
